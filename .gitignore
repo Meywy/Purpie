@@ -1,0 +1,87 @@
+# Gradle
+.gradle/
+build/
+out/
+classes/
+gradle-app.setting
+gradlew.bat
+gradlew
+*.gradle.bak
+
+# Eclipse
+*.launch
+.classpath
+.project
+.settings/
+bin/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+.idea_modules/
+*.iml.bak
+
+# VS Code
+.vscode/
+.vscode-test/
+*.code-workspace
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+*.swo
+
+# Windows
+Thumbs.db
+thumbs.db
+*.lnk
+desktop.ini
+
+# Linux
+.directory
+
+# Fabric & Minecraft
+run/
+.minecraft/
+crash-reports/
+logs/
+
+# Java
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
+*.class
+*.jar
+*.jar.old
+
+# Build output
+build_output.txt
+build_result.txt
+build.log
+*.log.*
+
+# Environment & Local
+.env
+.env.local
+local.properties
+gradle.properties.local
+
+# IDE plugins
+.c9/
+*.sublime-workspace
+.factorypath
+
+# Temp files
+*.tmp
+*.temp
+*.bak
+*~
+*.swp
+
+# OS specific
+.gitkeep
