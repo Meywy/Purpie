@@ -1,6 +1,5 @@
 package dev.meywy.purpie.backend.websocket
 
-import com.google.gson.Gson
 import dev.meywy.purpie.backend.responses.LoginResponse
 import dev.meywy.purpie.backend.responses.AddShitterResponse
 import dev.meywy.purpie.backend.responses.AddShitterData
@@ -18,7 +17,6 @@ import org.slf4j.LoggerFactory
 object WebSocketAPI {
 
 	private val logger = LoggerFactory.getLogger("WebSocketAPI")
-	private val gson = Gson()
 
 	/**
 	 * Send a login request to the server using player UUID
@@ -35,20 +33,18 @@ object WebSocketAPI {
 		val request = LoginRequest(playerUUID)
 
 		PurpieWebSocketClient.sendMessage(MessageType.LOGIN, request) { response ->
-			try {
-				if (response.success == true && response.data != null) {
-					val tokenData = gson.fromJson(response.data.toString(), TokenData::class.java)
+			ResponseParser.parseAndHandle<TokenData>(
+				response = response,
+				logger = logger,
+				onSuccess = { tokenData ->
 					onResponse(LoginResponse(success = true, token = tokenData.token))
 					logger.info("Login successful for player: $playerUUID")
-				} else {
-					val error = response.error ?: "Unknown error"
+				},
+				onError = { error ->
 					logger.warn("Login failed: $error")
 					onResponse(LoginResponse(success = false, error = error))
 				}
-			} catch (e: Exception) {
-				logger.error("Error parsing login response", e)
-				onResponse(LoginResponse(success = false, error = "Failed to parse response"))
-			}
+			)
 		}
 	}
 
@@ -63,18 +59,15 @@ object WebSocketAPI {
 		logger.info("Sending logout request")
 
 		PurpieWebSocketClient.sendMessage(MessageType.LOGOUT, mapOf<String, String>()) { response ->
-			try {
-				val success = response.success == true
-				onResponse(success)
-				if (success) {
+			ResponseParser.parse<Unit>(response, logger)
+				.onSuccess {
+					onResponse(true)
 					logger.info("Logout successful")
-				} else {
-					logger.warn("Logout failed: ${response.error}")
 				}
-			} catch (e: Exception) {
-				logger.error("Error parsing logout response", e)
-				onResponse(false)
-			}
+				.onFailure { error, _ ->
+					logger.warn("Logout failed: $error")
+					onResponse(false)
+				}
 		}
 	}
 
@@ -99,25 +92,18 @@ object WebSocketAPI {
 		val request = AddShitterRequest(token, uuid, username, reason)
 
 		PurpieWebSocketClient.sendMessage(MessageType.ADD_SHITTER, request) { response ->
-			try {
-				if (response.success == true) {
-					// Parse the data as AddShitterData
-					val addData = if (response.data != null) {
-						gson.fromJson(response.data.toString(), AddShitterData::class.java)
-					} else {
-						null
-					}
+			ResponseParser.parseAndHandle<AddShitterData>(
+				response = response,
+				logger = logger,
+				onSuccess = { addData ->
 					onResponse(AddShitterResponse(success = true, message = "Added $username to the shitter list", data = addData))
 					logger.info("Added player to shitter list: $username")
-				} else {
-					val error = response.error ?: "Unknown error"
+				},
+				onError = { error ->
 					logger.warn("Add shitter failed: $error")
 					onResponse(AddShitterResponse(success = false, message = error))
 				}
-			} catch (e: Exception) {
-				logger.error("Error parsing add shitter response", e)
-				onResponse(AddShitterResponse(success = false, message = "Failed to parse response"))
-			}
+			)
 		}
 	}
 
@@ -138,25 +124,18 @@ object WebSocketAPI {
 		val request = RemoveShitterRequest(token, uuid)
 
 		PurpieWebSocketClient.sendMessage(MessageType.REMOVE_SHITTER, request) { response ->
-			try {
-				if (response.success == true) {
-					// Parse the data as RemoveShitterData
-					val removeData = if (response.data != null) {
-						gson.fromJson(response.data.toString(), RemoveShitterData::class.java)
-					} else {
-						null
-					}
+			ResponseParser.parseAndHandle<RemoveShitterData>(
+				response = response,
+				logger = logger,
+				onSuccess = { removeData ->
 					onResponse(RemoveShitterResponse(success = true, message = "Removed from the shitter list", data = removeData))
 					logger.info("Removed player from shitter list: $uuid")
-				} else {
-					val error = response.error ?: "Unknown error"
+				},
+				onError = { error ->
 					logger.warn("Remove shitter failed: $error")
 					onResponse(RemoveShitterResponse(success = false, message = error))
 				}
-			} catch (e: Exception) {
-				logger.error("Error parsing remove shitter response", e)
-				onResponse(RemoveShitterResponse(success = false, message = "Failed to parse response"))
-			}
+			)
 		}
 	}
 
@@ -175,12 +154,12 @@ object WebSocketAPI {
 		val request = CheckPlayerRequest(uuid)
 
 		PurpieWebSocketClient.sendMessage(MessageType.CHECK_PLAYER, request) { response ->
-			try {
-				if (response.success == true) {
-					val isOnList = (response.data as? Map<*, *>)?.get("isOnList") as? Boolean ?: false
-					val username = (response.data as? Map<*, *>)?.get("username") as? String
-					val reason = (response.data as? Map<*, *>)?.get("reason") as? String
-					val addedBy = (response.data as? Map<*, *>)?.get("addedBy") as? String
+			ResponseParser.parse<Map<String, Any>>(response, logger)
+				.onSuccess { data ->
+					val isOnList = (data as? Map<*, *>)?.get("isOnList") as? Boolean ?: false
+					val username = (data as? Map<*, *>)?.get("username") as? String
+					val reason = (data as? Map<*, *>)?.get("reason") as? String
+					val addedBy = (data as? Map<*, *>)?.get("addedBy") as? String
 					
 					onResponse(CheckPlayerResponse(
 						success = true,
@@ -190,15 +169,11 @@ object WebSocketAPI {
 						addedBy = addedBy
 					))
 					logger.debug("Player check complete for: $uuid, onList: $isOnList")
-				} else {
-					val error = response.error ?: "Unknown error"
+				}
+				.onFailure { error, _ ->
 					logger.warn("Check player failed: $error")
 					onResponse(CheckPlayerResponse(success = false, isOnList = false, error = error))
 				}
-			} catch (e: Exception) {
-				logger.error("Error parsing check player response", e)
-				onResponse(CheckPlayerResponse(success = false, isOnList = false, error = "Failed to parse response"))
-			}
 		}
 	}
 
@@ -217,21 +192,19 @@ object WebSocketAPI {
 		val request = ListShitterRequest(page)
 
 		PurpieWebSocketClient.sendMessage(MessageType.LIST_SHITTER, request) { response ->
-			try {
-				if (response.success == true && response.data != null) {
-					val listData = gson.fromJson(response.data.toString(), ListShitterData::class.java)
+			ResponseParser.parseAndHandle<ListShitterData>(
+				response = response,
+				logger = logger,
+				onSuccess = { listData ->
 					val listResponse = ListShitterResponse(success = true, data = listData)
 					onResponse(listResponse)
 					logger.info("Fetched shitter list (page: $page, total: ${listResponse.data?.totalCount})")
-				} else {
-					val error = response.error ?: "Unknown error"
+				},
+				onError = { error ->
 					logger.warn("List shitter failed: $error")
 					onResponse(ListShitterResponse(success = false, error = error))
 				}
-			} catch (e: Exception) {
-				logger.error("Error parsing list shitter response", e)
-				onResponse(ListShitterResponse(success = false, error = "Failed to parse response"))
-			}
+			)
 		}
 	}
 

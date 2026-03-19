@@ -1,6 +1,5 @@
 package dev.meywy.purpie.utils
 
-import com.google.gson.JsonParser
 import org.slf4j.LoggerFactory
 import java.net.HttpURLConnection
 import java.net.URL
@@ -21,10 +20,8 @@ object PlayerResolver {
         Thread {
             try {
                 if (InputValidator.looksLikeUUID(input)) {
-                    // Input is a UUID, fetch the username from Mojang API
                     resolveUsernameFromUUID(input, callback)
                 } else {
-                    // Input is a username, fetch UUID from Mojang API
                     resolveUUIDFromUsername(input, callback)
                 }
             } catch (e: Exception) {
@@ -45,21 +42,22 @@ object PlayerResolver {
             connection.readTimeout = 5000
             connection.requestMethod = "GET"
             
-            if (connection.responseCode == 200) {
-                val response = connection.inputStream.bufferedReader().readText()
-                val jsonObject = JsonParser.parseString(response).asJsonObject
-                val username = jsonObject.get("name").asString
-                
-                if (InputValidator.isValidUsername(username)) {
-                    callback(uuid, username)
-                } else {
-                    logger.warn("Invalid username resolved from UUID: $username")
+            connection.parseJson<String> { json ->
+                json.get("name")?.asString
+            }.fold(
+                onSuccess = { username ->
+                    if (InputValidator.isValidUsername(username)) {
+                        callback(uuid, username)
+                    } else {
+                        logger.warn("Invalid username resolved from UUID: $username")
+                        callback(null, null)
+                    }
+                },
+                onFailure = { error, _ ->
+                    logger.warn("Failed to resolve UUID: $error")
                     callback(null, null)
                 }
-            } else {
-                logger.warn("Failed to resolve UUID: HTTP ${connection.responseCode}")
-                callback(null, null)
-            }
+            )
         } catch (e: Exception) {
             logger.error("UUID to username resolution failed: ${e.message}")
             callback(null, null)
@@ -83,11 +81,9 @@ object PlayerResolver {
             connection.readTimeout = 5000
             connection.requestMethod = "GET"
             
-            if (connection.responseCode == 200) {
-                val response = connection.inputStream.bufferedReader().readText()
-                val jsonObject = JsonParser.parseString(response).asJsonObject
-                val uuidWithoutHyphens = jsonObject.get("id").asString
-                val resolvedUsername = jsonObject.get("name").asString
+            connection.parseJson<Pair<String, String>> { json ->
+                val uuidWithoutHyphens = json.get("id")?.asString ?: return@parseJson null
+                val resolvedUsername = json.get("name")?.asString ?: return@parseJson null
                 
                 // Format UUID with hyphens: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
                 val formattedUUID = "${uuidWithoutHyphens.substring(0, 8)}-" +
@@ -97,18 +93,24 @@ object PlayerResolver {
                     "${uuidWithoutHyphens.substring(20, 32)}"
                 
                 if (InputValidator.isValidUUID(formattedUUID)) {
-                    callback(formattedUUID, resolvedUsername)
+                    Pair(formattedUUID, resolvedUsername)
                 } else {
                     logger.warn("Invalid UUID resolved: $formattedUUID")
+                    null
+                }
+            }.fold(
+                onSuccess = { (uuid, resolvedUsername) ->
+                    callback(uuid, resolvedUsername)
+                },
+                onFailure = { error, _ ->
+                    if (error.contains("404")) {
+                        logger.warn("Player not found: $username")
+                    } else {
+                        logger.warn("Failed to resolve username: $error")
+                    }
                     callback(null, null)
                 }
-            } else if (connection.responseCode == 404) {
-                logger.warn("Player not found: $username")
-                callback(null, null)
-            } else {
-                logger.warn("Failed to resolve username: HTTP ${connection.responseCode}")
-                callback(null, null)
-            }
+            )
         } catch (e: Exception) {
             logger.error("Username to UUID resolution failed: ${e.message}")
             callback(null, null)

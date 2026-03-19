@@ -1,6 +1,5 @@
 package dev.meywy.purpie.module
 
-import dev.meywy.purpie.module.impl.*
 import net.minecraft.client.gui.GuiGraphics
 import org.slf4j.LoggerFactory
 import java.lang.reflect.Modifier
@@ -19,38 +18,11 @@ object ModuleManager {
         logger.info("Auto-discovering modules...")
         
         try {
-            // Get the classpath URL
-            val classLoader = ModuleManager::class.java.classLoader
             val implPackage = "dev.meywy.purpie.module.impl"
-            
-            // Try to load classes from the impl package
             val classes = findClassesInPackage(implPackage)
             
-            var discoveredCount = 0
-            classes.forEach { className ->
-                try {
-                    val clazz = Class.forName(className)
-                    
-                    // Check if it's a concrete Module subclass
-                    if (Module::class.java.isAssignableFrom(clazz) && 
-                        !Modifier.isAbstract(clazz.modifiers) &&
-                        clazz != Module::class.java) {
-                        
-                        // Try to instantiate with no-arg constructor
-                        try {
-                            val instance = clazz.getDeclaredConstructor().newInstance() as Module
-                            register(instance)
-                            logger.info("Discovered module: ${instance.name}")
-                            discoveredCount++
-                        } catch (e: Exception) {
-                            logger.warn("Failed to instantiate module class: $className", e)
-                        }
-                    }
-                } catch (e: ClassNotFoundException) {
-                    logger.debug("Class not found: $className")
-                } catch (e: Exception) {
-                    logger.warn("Failed to load module class: $className", e)
-                }
+            val discoveredCount = classes.count { className ->
+                tryLoadModule(className)
             }
             
             // If no modules were discovered, use fallback
@@ -61,6 +33,45 @@ object ModuleManager {
         } catch (e: Exception) {
             logger.warn("Failed to auto-discover modules, using fallback mechanism...", e)
             loadModulesFallback()
+        }
+    }
+    
+    /**
+     * Try to load and register a single module by class name
+     * @return true if module was successfully loaded, false otherwise
+     */
+    private fun tryLoadModule(className: String): Boolean {
+        return try {
+            val clazz = Class.forName(className)
+            
+            when {
+                !Module::class.java.isAssignableFrom(clazz) -> false
+                Modifier.isAbstract(clazz.modifiers) -> false
+                clazz == Module::class.java -> false
+                else -> tryInstantiateModule(clazz)
+            }
+        } catch (e: ClassNotFoundException) {
+            logger.debug("Class not found: $className")
+            false
+        } catch (e: Exception) {
+            logger.warn("Failed to load module class: $className", e)
+            false
+        }
+    }
+    
+    /**
+     * Try to instantiate a module class using reflection
+     * @return true if instantiation was successful, false otherwise
+     */
+    private fun tryInstantiateModule(clazz: Class<*>): Boolean {
+        return try {
+            val instance = clazz.getDeclaredConstructor().newInstance() as Module
+            register(instance)
+            logger.info("Discovered module: ${instance.name}")
+            true
+        } catch (e: Exception) {
+            logger.warn("Failed to instantiate module class: ${clazz.name}", e)
+            false
         }
     }
     
@@ -152,12 +163,15 @@ object ModuleManager {
     
     fun toggleModule(name: String) {
         val module = getModule(name) ?: return
-        if (module.enabled) {
-            module.enabled = false
-            module.onDisable()
-        } else {
-            module.enabled = true
-            module.onEnable()
+        when {
+            module.enabled -> {
+                module.enabled = false
+                module.onDisable()
+            }
+            else -> {
+                module.enabled = true
+                module.onEnable()
+            }
         }
     }
 }

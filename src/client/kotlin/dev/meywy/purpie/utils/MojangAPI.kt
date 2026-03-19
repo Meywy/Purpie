@@ -1,7 +1,5 @@
 package dev.meywy.purpie.utils
 
-import com.google.gson.Gson
-import com.google.gson.JsonObject
 import org.slf4j.LoggerFactory
 import java.net.HttpURLConnection
 import java.net.URL
@@ -14,7 +12,6 @@ import java.util.concurrent.Executors
  */
 object MojangAPI {
 	private val logger = LoggerFactory.getLogger("MojangAPI")
-	private val gson = Gson()
 	private val executor = Executors.newFixedThreadPool(2)
 	
 	// Local UUID cache (persistent for session)
@@ -103,36 +100,26 @@ object MojangAPI {
 	 */
 	private fun fetchUUIDFromMojangAPI(playerName: String): String? {
 		val url = URL("https://api.mojang.com/users/profiles/minecraft/$playerName")
-		
 		val connection = url.openConnection() as HttpURLConnection
 		connection.requestMethod = "GET"
 		connection.connectTimeout = 5000
 		connection.readTimeout = 5000
 		
-		return try {
-			if (connection.responseCode == 200) {
-				val response = connection.inputStream.bufferedReader().use { it.readText() }
-				val json = gson.fromJson(response, JsonObject::class.java)
-				
-				// Extract UUID and remove dashes
-				val uuid = json.get("id")?.asString
-				if (uuid != null) {
-					logger.debug("Mojang API returned UUID for $playerName")
-					uuid
-				} else {
-					logger.warn("No UUID in Mojang API response for: $playerName")
-					null
+		return connection.parseJson { json ->
+			json.get("id")?.asString
+		}.fold(
+			onSuccess = { uuid ->
+				logger.debug("Mojang API returned UUID for $playerName")
+				uuid
+			},
+			onFailure = { error, _ ->
+				when {
+					error.contains("404") -> logger.warn("Player not found on Mojang API: $playerName")
+					else -> logger.warn("Mojang API error for: $playerName - $error")
 				}
-			} else if (connection.responseCode == 404) {
-				logger.warn("Player not found on Mojang API: $playerName")
-				null
-			} else {
-				logger.warn("Mojang API error (code ${connection.responseCode}) for: $playerName")
 				null
 			}
-		} finally {
-			connection.disconnect()
-		}
+		)
 	}
 	
 	/**
@@ -143,35 +130,25 @@ object MojangAPI {
 	 */
 	private fun fetchNameFromMojangAPI(uuid: String): String? {
 		val url = URL("https://sessionserver.mojang.com/session/minecraft/profile/$uuid")
-		
 		val connection = url.openConnection() as HttpURLConnection
 		connection.requestMethod = "GET"
 		connection.connectTimeout = 5000
 		connection.readTimeout = 5000
 		
-		return try {
-			if (connection.responseCode == 200) {
-				val response = connection.inputStream.bufferedReader().use { it.readText() }
-				val json = gson.fromJson(response, JsonObject::class.java)
-				
-				// Extract name
-				val name = json.get("name")?.asString
-				if (name != null) {
-					logger.debug("Mojang API returned name for UUID: $uuid")
-					name
-				} else {
-					logger.warn("No name in Mojang API response for UUID: $uuid")
-					null
+		return connection.parseJson { json ->
+			json.get("name")?.asString
+		}.fold(
+			onSuccess = { name ->
+				logger.debug("Mojang API returned name for UUID: $uuid")
+				name
+			},
+			onFailure = { error, _ ->
+				when {
+					error.contains("404") -> logger.warn("UUID not found on Mojang API: $uuid")
+					else -> logger.warn("Mojang API error for UUID: $uuid - $error")
 				}
-			} else if (connection.responseCode == 404) {
-				logger.warn("UUID not found on Mojang API: $uuid")
-				null
-			} else {
-				logger.warn("Mojang API error (code ${connection.responseCode}) for UUID: $uuid")
 				null
 			}
-		} finally {
-			connection.disconnect()
-		}
+		)
 	}
 }

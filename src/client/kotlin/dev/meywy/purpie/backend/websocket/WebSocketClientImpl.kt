@@ -54,9 +54,11 @@ object PurpieWebSocketClient {
 	 * Connect to the WebSocket server
 	 */
 	fun connect(url: String = "ws://localhost:3000/ws") {
-		if (client != null && (connectionStatus == ConnectionStatus.CONNECTING || connectionStatus == ConnectionStatus.CONNECTED)) {
-			logger.warn("Already connecting or connected")
-			return
+		when {
+			client != null && connectionStatus in listOf(ConnectionStatus.CONNECTING, ConnectionStatus.CONNECTED) -> {
+				logger.warn("Already connecting or connected")
+				return
+			}
 		}
 
 		logger.info("Connecting to WebSocket: $url")
@@ -124,21 +126,22 @@ object PurpieWebSocketClient {
 		// Create and send message
 		val message = WebSocketMessage.createRequest(type, requestId, data)
 
-		if (isConnected()) {
-			try {
-				client?.send(message.toJson())
-				logger.debug("Sent message: ${type.id} (requestId: $requestId)")
-			} catch (e: Exception) {
-				logger.error("Error sending message", e)
-				pendingRequests.remove(requestId)
-				onError("Failed to send message: ${e.message}")
+		when {
+			isConnected() -> {
+				try {
+					client?.send(message.toJson())
+					logger.debug("Sent message: ${type.id} (requestId: $requestId)")
+				} catch (e: Exception) {
+					logger.error("Error sending message", e)
+					pendingRequests.remove(requestId)
+					onError("Failed to send message: ${e.message}")
+				}
 			}
-		} else {
-			// Queue message for later delivery
-			if (messageQueue.size < MAX_QUEUE_SIZE) {
+			messageQueue.size < MAX_QUEUE_SIZE -> {
 				messageQueue.add(QueuedMessage(message, callback_obj))
 				logger.debug("Queued message (${messageQueue.size}/${MAX_QUEUE_SIZE}): ${type.id}")
-			} else {
+			}
+			else -> {
 				logger.error("Message queue full, discarding oldest message")
 				messageQueue.removeAt(0)
 				messageQueue.add(QueuedMessage(message, callback_obj))
@@ -219,8 +222,9 @@ object PurpieWebSocketClient {
 		connectionStatus = ConnectionStatus.RECONNECTING
 
 		scheduler.schedule({
-			if (connectionStatus == ConnectionStatus.RECONNECTING || connectionStatus == ConnectionStatus.DISCONNECTED) {
-				connect()
+			when (connectionStatus) {
+				ConnectionStatus.RECONNECTING, ConnectionStatus.DISCONNECTED -> connect()
+				else -> {} // Already connecting or connected
 			}
 		}, backoffMs, TimeUnit.MILLISECONDS)
 	}

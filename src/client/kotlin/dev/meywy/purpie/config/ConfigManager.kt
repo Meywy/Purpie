@@ -55,11 +55,8 @@ object ConfigManager {
     
     // Get module settings object
     fun getModuleSettings(moduleName: String): JsonObject {
-        if (!configData.has("modules")) {
-            configData.add("modules", JsonObject())
-        }
+        val modules = configData.getObjectPath("modules") ?: JsonObject().also { configData.add("modules", it) }
         
-        val modules = configData.getAsJsonObject("modules")
         if (!modules.has(moduleName)) {
             modules.add(moduleName, JsonObject())
         }
@@ -89,20 +86,15 @@ object ConfigManager {
     // ==================== Backend Auth ====================
     
     fun saveToken(token: String) {
-        val authData = if (configData.has("auth")) configData.getAsJsonObject("auth") else JsonObject()
+        val authData = configData.getObjectPath("auth") ?: JsonObject().also { configData.add("auth", it) }
         authData.addProperty("token", token)
         authData.addProperty("savedAt", System.currentTimeMillis())
-        configData.add("auth", authData)
         save()
     }
     
     fun getToken(): String? {
         return try {
-            if (configData.has("auth")) {
-                configData.getAsJsonObject("auth").get("token")?.asString
-            } else {
-                null
-            }
+            configData.getStringPath("auth", "token")
         } catch (e: Exception) {
             null
         }
@@ -121,10 +113,9 @@ object ConfigManager {
     
     fun saveCachedList(listJson: String) {
         try {
-            val cacheData = if (configData.has("cache")) configData.getAsJsonObject("cache") else JsonObject()
+            val cacheData = configData.getObjectPath("cache") ?: JsonObject().also { configData.add("cache", it) }
             cacheData.addProperty("cachedList", listJson)
             cacheData.addProperty("cachedAt", System.currentTimeMillis())
-            configData.add("cache", cacheData)
             save()
         } catch (e: Exception) {
             logger.error("Failed to cache list", e)
@@ -133,11 +124,7 @@ object ConfigManager {
     
     fun getCachedList(): String? {
         return try {
-            if (configData.has("cache")) {
-                configData.getAsJsonObject("cache").get("cachedList")?.asString
-            } else {
-                null
-            }
+            configData.getStringPath("cache", "cachedList")
         } catch (e: Exception) {
             null
         }
@@ -147,11 +134,7 @@ object ConfigManager {
     
     fun addPendingRequest(ign: String, reason: String) {
         try {
-            val requestsArray = if (configData.has("pendingRequests")) {
-                configData.get("pendingRequests").asJsonArray
-            } else {
-                JsonArray()
-            }
+            val requestsArray = configData.getArrayPath("pendingRequests") ?: JsonArray().also { configData.add("pendingRequests", it) }
             
             val request = JsonObject()
             request.addProperty("ign", ign)
@@ -159,7 +142,6 @@ object ConfigManager {
             request.addProperty("timestamp", System.currentTimeMillis())
             
             requestsArray.add(request)
-            configData.add("pendingRequests", requestsArray)
             save()
         } catch (e: Exception) {
             logger.error("Failed to add pending request", e)
@@ -168,16 +150,12 @@ object ConfigManager {
     
     fun getPendingRequests(): List<Pair<String, String>> {
         return try {
-            if (configData.has("pendingRequests")) {
-                configData.get("pendingRequests").asJsonArray.mapNotNull { element ->
-                    val obj = element.asJsonObject
-                    val ign = obj.get("ign")?.asString
-                    val reason = obj.get("reason")?.asString
-                    if (ign != null && reason != null) Pair(ign, reason) else null
-                }
-            } else {
-                emptyList()
-            }
+            configData.getArrayPath("pendingRequests")?.mapNotNull { element ->
+                val obj = element.asJsonObject
+                val ign = obj.get("ign")?.asString
+                val reason = obj.get("reason")?.asString
+                if (ign != null && reason != null) Pair(ign, reason) else null
+            } ?: emptyList()
         } catch (e: Exception) {
             logger.error("Failed to get pending requests", e)
             emptyList()
@@ -190,8 +168,7 @@ object ConfigManager {
     
     fun removePendingRequest(index: Int) {
         try {
-            if (configData.has("pendingRequests")) {
-                val requestsArray = configData.get("pendingRequests").asJsonArray
+            configData.getArrayPath("pendingRequests")?.let { requestsArray ->
                 if (index in 0 until requestsArray.size()) {
                     requestsArray.remove(index)
                     save()

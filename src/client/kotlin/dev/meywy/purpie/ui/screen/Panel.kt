@@ -127,48 +127,69 @@ class Panel(
     fun mouseClicked(mx: Int, my: Int, button: Int): Boolean {
         // Header interaction
         if (isMouseOverHeader(mx, my)) {
-            if (button == 0) {
-                // Left-click: start dragging
-                dragging = true
-                dragOffsetX = mx - x
-                dragOffsetY = my - y
-                return true
-            } else if (button == 1) {
-                // Right-click: toggle collapse
-                collapsed = !collapsed
-                return true
-            }
+            handleHeaderClick(mx, my, button)
             return true
         }
         
         // Module interaction (if not collapsed)
-        if (!collapsed && my >= y + headerHeight) {
-            val totalHeight = modules.size * moduleButtonHeight
-            val visibleHeight = minOf(totalHeight, maxDisplayHeight)
-            
-            if (my <= y + headerHeight + visibleHeight) {
-                var moduleY = y + headerHeight - scrollOffset.toInt()
-                
-                modules.forEach { module ->
-                    if (mx >= x && mx <= x + width &&
-                            my >= moduleY && my <= moduleY + moduleButtonHeight) {
-                        if (button == 0) {
-                            // Toggle module on/off
-                            module.enabled = !module.enabled
-                            if (module.enabled) {
-                                module.onEnable()
-                            } else {
-                                module.onDisable()
-                            }
-                            return true
-                        }
-                    }
-                    moduleY += moduleButtonHeight
-                }
+        if (collapsed || my < y + headerHeight) return false
+        
+        return handleModuleClick(mx, my, button)
+    }
+    
+    /**
+     * Handle mouse clicks on the panel header (drag and collapse)
+     */
+    private fun handleHeaderClick(mx: Int, my: Int, button: Int) {
+        when (button) {
+            0 -> startDragging(mx, my)
+            1 -> collapsed = !collapsed
+        }
+    }
+    
+    /**
+     * Start dragging the panel
+     */
+    private fun startDragging(mx: Int, my: Int) {
+        dragging = true
+        dragOffsetX = mx - x
+        dragOffsetY = my - y
+    }
+    
+    /**
+     * Handle mouse clicks on module buttons
+     */
+    private fun handleModuleClick(mx: Int, my: Int, button: Int): Boolean {
+        val totalHeight = modules.size * moduleButtonHeight
+        val visibleHeight = minOf(totalHeight, maxDisplayHeight)
+        
+        if (my > y + headerHeight + visibleHeight) return false
+        
+        var moduleY = y + headerHeight - scrollOffset.toInt()
+        
+        modules.forEach { module ->
+            if (isClickOnModule(mx, my, moduleY) && button == 0) {
+                toggleModule(module)
+                return true
             }
+            moduleY += moduleButtonHeight
         }
         
         return false
+    }
+    
+    /**
+     * Check if click is on the given module button
+     */
+    private fun isClickOnModule(mx: Int, my: Int, moduleY: Int): Boolean =
+        mx >= x && mx <= x + width && my >= moduleY && my <= moduleY + moduleButtonHeight
+    
+    /**
+     * Toggle a module on/off
+     */
+    private fun toggleModule(module: Module) {
+        module.enabled = !module.enabled
+        if (module.enabled) module.onEnable() else module.onDisable()
     }
     
     fun mouseReleased(button: Int) {
