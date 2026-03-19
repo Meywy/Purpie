@@ -15,7 +15,6 @@ enum class MessageType(val id: String) {
 	REMOVE_SHITTER("REMOVE_SHITTER"),
 	CHECK_PLAYER("CHECK_PLAYER"),
 	LIST_SHITTER("LIST_SHITTER"),
-	GET_PARTY_MEMBERS("GET_PARTY_MEMBERS"),
 
 	// Server → Client responses
 	LOGIN_RESPONSE("LOGIN_RESPONSE"),
@@ -24,7 +23,6 @@ enum class MessageType(val id: String) {
 	REMOVE_SHITTER_RESPONSE("REMOVE_SHITTER_RESPONSE"),
 	CHECK_PLAYER_RESPONSE("CHECK_PLAYER_RESPONSE"),
 	LIST_SHITTER_RESPONSE("LIST_SHITTER_RESPONSE"),
-	GET_PARTY_MEMBERS_RESPONSE("GET_PARTY_MEMBERS_RESPONSE"),
 
 	// System messages
 	CONNECT_STATUS("CONNECT_STATUS");
@@ -172,9 +170,4 @@ data class ListShitterRequest(
 	val page: Int = 1
 )
 
-/**
- * Request data for getting party members
- */
-data class GetPartyMembersRequest(
-	val playerUUID: String
-)
+

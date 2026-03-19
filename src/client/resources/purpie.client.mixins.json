@@ -2,11 +2,12 @@
 	"required": true,
 	"package": "dev.meywy.purpie.mixin.client",
 	"compatibilityLevel": "JAVA_21",
-	"client": [
-		"ExampleClientMixin",
-		"MinecraftClientMixin"
-	],
+	"mixins": [],
+	"client": [],
 	"injectors": {
 		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
 	}
 }

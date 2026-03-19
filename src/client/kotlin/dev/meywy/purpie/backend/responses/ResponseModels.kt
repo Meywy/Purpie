@@ -69,10 +69,3 @@ data class ShitterEntry(
      val createdAt: String
 )
 
-// Get Party Members Response
-data class GetPartyMembersResponse(
-     val success: Boolean,
-     val members: List<String>? = null,
-     val message: String? = null,
-     val error: String? = null
-)

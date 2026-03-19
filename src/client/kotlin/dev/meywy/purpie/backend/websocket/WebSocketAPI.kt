@@ -9,7 +9,6 @@ import dev.meywy.purpie.backend.responses.RemoveShitterData
 import dev.meywy.purpie.backend.responses.CheckPlayerResponse
 import dev.meywy.purpie.backend.responses.ListShitterResponse
 import dev.meywy.purpie.backend.responses.ListShitterData
-import dev.meywy.purpie.backend.responses.GetPartyMembersResponse
 import org.slf4j.LoggerFactory
 
 /**
@@ -250,36 +249,4 @@ object WebSocketAPI {
 	 * Get the number of pending requests
 	 */
 	fun getPendingRequestCount(): Int = PurpieWebSocketClient.getPendingRequestCount()
-
-	/**
-	 * Get current party members using Hypixel API via backend
-	 *
-	 * @param playerUUID The player's UUID
-	 * @param onResponse Callback with the response or null on error
-	 */
-	fun getPartyMembers(
-		playerUUID: String,
-		onResponse: (GetPartyMembersResponse?) -> Unit
-	) {
-		logger.info("Requesting party members for player: $playerUUID")
-
-		val request = GetPartyMembersRequest(playerUUID)
-
-		PurpieWebSocketClient.sendMessage(MessageType.GET_PARTY_MEMBERS, request) { response ->
-			try {
-				if (response.success == true && response.data != null) {
-					val partyData = gson.fromJson(response.data.toString(), GetPartyMembersResponse::class.java)
-					onResponse(partyData)
-					logger.info("Successfully fetched ${partyData.members?.size ?: 0} party members")
-				} else {
-					val error = response.error ?: "Unknown error"
-					logger.warn("Get party members failed: $error")
-					onResponse(GetPartyMembersResponse(success = false, error = error))
-				}
-			} catch (e: Exception) {
-				logger.error("Error parsing get party members response", e)
-				onResponse(GetPartyMembersResponse(success = false, error = "Failed to parse response"))
-			}
-		}
-	}
 }

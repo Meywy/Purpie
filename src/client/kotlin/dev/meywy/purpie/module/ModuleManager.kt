@@ -1,7 +1,6 @@
 package dev.meywy.purpie.module
 
 import dev.meywy.purpie.module.impl.*
-import dev.meywy.purpie.module.impl.dungeon.AutoKick
 import net.minecraft.client.gui.GuiGraphics
 import org.slf4j.LoggerFactory
 import java.lang.reflect.Modifier
@@ -70,8 +69,7 @@ object ModuleManager {
         try {
             logger.info("Loading modules via fallback mechanism...")
             
-            val modules = listOf(
-                AutoKick()
+            val modules = listOf<Module>(
             )
             
             modules.forEach { module ->
