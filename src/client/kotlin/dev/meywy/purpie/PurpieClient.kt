@@ -37,6 +37,7 @@ object PurpieClient : ClientModInitializer {
         
         // Initialize config manager
         ConfigManager.load()
+        ConfigManager.initAutoKickConfig()
         
         // Initialize WebSocket connection
         try {
