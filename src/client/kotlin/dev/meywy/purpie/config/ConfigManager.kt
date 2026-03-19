@@ -187,4 +187,47 @@ object ConfigManager {
             logger.error("Failed to clear pending requests", e)
         }
     }
+    
+    // ==================== AutoKick Module Config ====================
+    
+    /**
+     * Get the full config object for direct access.
+     */
+    fun getConfig(): JsonObject = configData
+    
+    /**
+     * Initialize default AutoKick configuration if not present.
+     */
+    fun initAutoKickConfig() {
+        if (!configData.has("autoKick")) {
+            val autoKickConfig = JsonObject()
+            autoKickConfig.addProperty("enabled", false)
+            autoKickConfig.addProperty("notifyWhenNotLeader", true)
+            autoKickConfig.addProperty("kickDelay", 500)
+            autoKickConfig.addProperty("playSoundOnKick", true)
+            autoKickConfig.addProperty("autoDisableOffline", true)
+            
+            configData.add("autoKick", autoKickConfig)
+            save()
+            logger.info("Initialized default AutoKick configuration")
+        }
+    }
+    
+    /**
+     * Update AutoKick enabled status.
+     */
+    fun setAutoKickEnabled(enabled: Boolean) {
+        val autoKickConfig = configData.getObjectPath("autoKick") ?: JsonObject().also {
+            configData.add("autoKick", it)
+        }
+        autoKickConfig.addProperty("enabled", enabled)
+        save()
+    }
+    
+    /**
+     * Get AutoKick enabled status.
+     */
+    fun isAutoKickEnabled(): Boolean {
+        return configData.getObjectPath("autoKick")?.get("enabled")?.asBoolean ?: false
+    }
 }
