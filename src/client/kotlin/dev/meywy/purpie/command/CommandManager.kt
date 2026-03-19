@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
 import dev.meywy.purpie.commands.PurpieCommand
 import dev.meywy.purpie.command.impl.ShitterCommand
+import dev.meywy.purpie.command.impl.AutoKickCommand
 
 /**
  * Central command registry for Purpie.
@@ -17,6 +18,7 @@ object CommandManager {
         // Using manual registration instead of reflection to avoid classpath scanning issues in dev environment
         commands.add(PurpieCommand)
         commands.add(ShitterCommand)
+        commands.add(AutoKickCommand)
     }
 
     /**
